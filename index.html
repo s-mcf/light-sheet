@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Light sheet</title>
+<meta name="claude:search" content="A phone light sheet for portrait photos. Pick one of five whites from warm 4000 K to cold 10000 K, or one of six strong colours, and it fills the whole screen at full strength. Laid out like a camera test chart. Also known as a screen light, softbox, fill light or selfie light.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Light sheet">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<style>
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{background:#000;-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100dvh;display:flex;flex-direction:column;color:#fff;background:#000;
+  font:500 17px/1.4 ui-rounded,"SF Pro Rounded",system-ui,Roboto,sans-serif;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+button{font:inherit;border:0;margin:0;cursor:pointer;touch-action:manipulation}
+
+/* cover */
+.cover{padding:calc(env(safe-area-inset-top) + 18px) calc(env(safe-area-inset-right) + 20px) 18px calc(env(safe-area-inset-left) + 20px)}
+h1{margin:0;font-size:34px;line-height:1.1;font-weight:700}
+.cover p{margin:8px 0 0;max-width:34em;text-wrap:pretty}
+.boost{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;margin-top:10px;max-width:34em;cursor:pointer}
+.boost b{font-weight:700}
+.boost input{appearance:none;-webkit-appearance:none;flex:none;width:54px;height:32px;margin:0;border-radius:16px;background:#4a4a4a;position:relative;cursor:pointer;transition:background .15s}
+.boost input::before{content:"";position:absolute;left:3px;top:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:transform .15s}
+.boost input:checked{background:#ff8d00}
+.boost input:checked::before{transform:translateX(22px)}
+#install{margin-top:12px;min-height:44px;padding:0 20px;border-radius:22px;background:#fff;color:#000;font-weight:700}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+
+/* the chart: whites lie flat, colours stand up */
+.whites{flex:6;display:flex;flex-direction:column}
+.tints{flex:5;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));min-height:132px}
+.gel{background:var(--c);color:var(--ink)}
+.gel:focus-visible{outline-color:var(--ink);outline-offset:-6px}
+.whites .gel{flex:1;min-height:48px;display:flex;align-items:center;justify-content:space-between;text-align:left;
+  padding:0 calc(env(safe-area-inset-right) + 20px) 0 calc(env(safe-area-inset-left) + 20px);font-size:22px;font-weight:700}
+.whites .gel span{font-size:17px;font-weight:500;font-variant-numeric:tabular-nums}
+.tints .gel{display:flex;align-items:flex-end;justify-content:center;padding:0 2px max(18px,calc(env(safe-area-inset-bottom) + 8px));font-size:16px;font-weight:700}
+
+/* the light. Normal flow on purpose: positioned or transformed images lost HDR in early Safari 26 */
+.light{display:none}
+.lit{overflow:hidden}
+.lit .cover,.lit .whites,.lit .tints{display:none}
+.lit .light{display:grid;grid-template:100%/100%;height:100vh;height:100lvh;width:100%;touch-action:none;cursor:none}
+.light>*{grid-area:1/1}
+.light img{display:block;width:100%;height:100%;pointer-events:none;dynamic-range-limit:no-limit}
+.hint{place-self:center;margin:0;padding:24px;text-align:center;font-size:20px;font-weight:700;pointer-events:none;opacity:0;transition:opacity .4s;text-wrap:balance}
+.hint span{display:block;margin-top:6px;font-size:17px;font-weight:500}
+.hint.on{opacity:1;transition-duration:.15s}
+.back{place-self:end center;margin-bottom:40px;padding:12px 20px;border-radius:22px;background:#000;color:#fff}
+.back:not(:focus-visible){opacity:0;pointer-events:none}
+.grow{position:fixed;inset:0;pointer-events:none;z-index:9}
+
+@media (orientation:landscape) and (max-height:540px){
+  body{display:grid;grid-template:minmax(0,6fr) minmax(0,5fr)/minmax(230px,32%) 1fr;height:100dvh}
+  body.lit{display:block}
+  .cover{grid-row:1/3;overflow:auto}h1{font-size:28px}.cover p{font-size:16px}
+  .whites .gel{min-height:0;font-size:18px;padding-left:20px}.tints{min-height:0}
+}
+</style>
+</head>
+<body>
+<header class="cover">
+  <h1>Light sheet</h1>
+  <p id="prep">Turn brightness all the way up, and switch off any night mode.</p>
+  <p id="share" hidden>For full screen, tap Share, then Add to Home Screen.</p>
+  <button id="install" hidden>Install</button>
+  <label class="boost" id="boostRow" hidden><span><b>Boost</b><br>Extra brightness on HDR screens</span><input type="checkbox" role="switch" id="boost" checked></label>
+</header>
+<main class="whites" id="whites" aria-label="Whites"></main>
+<section class="tints" id="tints" aria-label="Colours"></section>
+<section class="light" id="light" aria-label="Light">
+  <img id="hdr" alt="" hidden>
+  <p class="hint" id="hint" role="status">Double-tap to change colour<span id="sleep" hidden></span></p>
+  <button class="back" id="back">Back to colours</button>
+</section>
+
+<script>
+{
+// k = colour temperature on a D65 screen. Each one also has hdr/<id>.jpg: the same colour plus a uniform gain map.
+const GELS=[
+  {id:'warm',name:'Warm',k:4000,hex:'#ffdca5',p3:'color(display-p3 1.000 0.871 0.675)',ink:'#000'},
+  {id:'soft',name:'Soft',k:5000,hex:'#ffeed1',p3:'color(display-p3 1.000 0.937 0.831)',ink:'#000'},
+  {id:'white',name:'White',k:6500,hex:'#ffffff',p3:'color(display-p3 1.000 1.000 1.000)',ink:'#000'},
+  {id:'cool',name:'Cool',k:8000,hex:'#e2edff',p3:'color(display-p3 0.894 0.929 1.000)',ink:'#000'},
+  {id:'cold',name:'Cold',k:10000,hex:'#cce0ff',p3:'color(display-p3 0.816 0.875 1.000)',ink:'#000'},
+  {id:'pink',name:'Pink',hex:'#ff4b9f',p3:'color(display-p3 1.000 0.361 0.620)',ink:'#000'},
+  {id:'amber',name:'Amber',hex:'#ff8d00',p3:'color(display-p3 1.000 0.580 0.122)',ink:'#000'},
+  {id:'red',name:'Red',hex:'#ff0000',p3:'color(display-p3 1.000 0.122 0.078)',ink:'#000'},
+  {id:'violet',name:'Violet',hex:'#a628ff',p3:'color(display-p3 0.600 0.200 1.000)',ink:'#fff'},
+  {id:'blue',name:'Blue',hex:'#0143ff',p3:'color(display-p3 0.102 0.259 1.000)',ink:'#fff'},
+  {id:'aqua',name:'Aqua',hex:'#00eafe',p3:'color(display-p3 0.122 0.902 0.980)',ink:'#000'}
+];
+
+const $=id=>document.getElementById(id), root=document.documentElement, mq=q=>matchMedia(q).matches;
+const p3=CSS.supports('color','color(display-p3 1 1 1)');
+const ua=navigator.userAgent, ios=/iPhone|iPad|iPod/.test(ua)||(/Mac/.test(ua)&&navigator.maxTouchPoints>1), android=/Android/.test(ua);
+const framed=window.self!==window.top;
+const installed=navigator.standalone||mq('(display-mode: standalone)')||mq('(display-mode: fullscreen)');
+const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
+
+// ---- chart
+const gelEl={};
+for(const g of GELS){
+  const b=document.createElement('button');
+  b.className='gel'; b.style.setProperty('--c',p3?g.p3:g.hex); b.style.setProperty('--ink',g.ink); b.append(g.name);
+  if(g.k){const s=document.createElement('span'); s.textContent=g.k+' K'; b.append(s)}
+  b.onclick=e=>light(g,e.detail===0);
+  (gelEl[g.id]=b,$(g.k?'whites':'tints')).append(b);
+}
+if(ios) $('prep').textContent='Turn brightness all the way up, and switch off True Tone, Night Shift and Low Power Mode.';
+if(android) $('prep').textContent='Turn brightness all the way up, and switch off Night Light and Battery Saver.';
+
+// ---- boost (HDR)
+const hdr=mq('(dynamic-range: high)'), boost=$('boost');
+$('boostRow').hidden=!hdr; boost.checked=store.get('boost')!=='off';
+boost.onchange=()=>store.set('boost',boost.checked?'on':'off');
+
+// ---- stay awake
+let lock=null;
+async function awake(){
+  if(lock&&!lock.released) return true;
+  try{lock=await navigator.wakeLock.request('screen')}catch{lock=null}
+  if(!current&&lock){lock.release();lock=null}
+  return !!lock;
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&current) awake()});
+
+// ---- light on / off
+let current=null, hintTimer=0;
+function hint(ms){clearTimeout(hintTimer); $('hint').classList.add('on'); hintTimer=setTimeout(()=>$('hint').classList.remove('on'),ms)}
+function sweep(g,open){ // the gel grows to fill the screen, or shrinks back into the chart
+  if(mq('(prefers-reduced-motion: reduce)')) return Promise.resolve(()=>{});
+  const r=gelEl[g.id].getBoundingClientRect(), d=document.createElement('div');
+  const small=`inset(${Math.max(0,r.top)}px ${Math.max(0,innerWidth-r.right)}px ${Math.max(0,innerHeight-r.bottom)}px ${Math.max(0,r.left)}px)`;
+  d.className='grow'; d.style.background=p3?g.p3:g.hex; document.body.append(d);
+  const a=d.animate([{clipPath:open?small:'inset(0)'},{clipPath:open?'inset(0)':small}],{duration:open?320:240,easing:'cubic-bezier(.3,0,.1,1)',fill:'forwards'});
+  return a.finished.then(()=>()=>d.remove());
+}
+function light(g,byKey){
+  if(current) return;
+  current=g;
+  awake().then(ok=>{
+    $('sleep').hidden=ok;
+    $('sleep').textContent=ios?'Set Auto-Lock to Never, or the screen will dim.':'This browser can’t keep the screen awake.';
+  });
+  if(!installed&&root.requestFullscreen) root.requestFullscreen({navigationUI:'hide'}).catch(()=>{});
+  const colour=p3?g.p3:g.hex, img=$('hdr');
+  const useHdr=hdr&&boost.checked; if(useHdr) img.src=`hdr/${g.id}.jpg`;
+  sweep(g,true).then(done=>{
+    root.style.background=document.body.style.background=colour;
+    $('light').style.color=g.ink; document.querySelector('meta[name=theme-color]').content=g.hex;
+    img.hidden=!useHdr; scrollTo(0,0); document.body.classList.add('lit');
+    requestAnimationFrame(done); hint(2600); if(byKey) $('back').focus();
+  });
+}
+function dark(){
+  if(!current||!document.body.classList.contains('lit')) return;
+  const g=current;
+  clearTimeout(hintTimer); $('hint').classList.remove('on');
+  document.body.classList.remove('lit'); $('hdr').hidden=true;
+  root.style.background=document.body.style.background=''; document.querySelector('meta[name=theme-color]').content='#000000';
+  if(lock){lock.release().catch(()=>{});lock=null}
+  if(document.fullscreenElement) document.exitFullscreen().catch(()=>{});
+  sweep(g,false).then(done=>done());
+  setTimeout(()=>{current=null},400); // swallow the click that follows the second tap
+}
+$('hdr').onerror=()=>{$('hdr').hidden=true};
+$('back').onclick=dark;
+addEventListener('keydown',e=>{if(e.key==='Escape') dark()});
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement) dark()});
+
+// Only two quick, single-finger taps away from the edges count, so a hand gripping the phone can't change the light.
+const down=new Map(); let last=null;
+const L=$('light');
+L.addEventListener('pointerdown',e=>{down.set(e.pointerId,{x:e.clientX,y:e.clientY,t:e.timeStamp,solo:down.size===0}); if(down.size>1) for(const d of down.values()) d.solo=false});
+L.addEventListener('pointercancel',e=>{down.delete(e.pointerId);last=null});
+L.addEventListener('pointerup',e=>{
+  const d=down.get(e.pointerId); down.delete(e.pointerId);
+  const edge=24, tap=d&&d.solo&&e.timeStamp-d.t<300&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<16&&d.x>edge&&d.x<innerWidth-edge;
+  if(!tap){last=null;return}
+  if(last&&e.timeStamp-last.t<450&&Math.hypot(d.x-last.x,d.y-last.y)<70){last=null;down.clear();dark();return}
+  last={x:d.x,y:d.y,t:e.timeStamp}; hint(1500);
+});
+L.addEventListener('contextmenu',e=>e.preventDefault());
+
+// ---- install and offline
+if(!framed&&!installed){
+  if(ios) $('share').hidden=false;
+  addEventListener('beforeinstallprompt',e=>{
+    e.preventDefault(); $('install').hidden=false;
+    $('install').onclick=async()=>{e.prompt(); await e.userChoice; $('install').hidden=true};
+  });
+}
+if(!framed&&'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
