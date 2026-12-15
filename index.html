@@ -144,7 +144,8 @@ if(android) $('prep').textContent='Turn brightness all the way up, and switch of
 const hdr=mq('(dynamic-range: high)'), boost=$('boost');
 let gpu=null;
 if(hdr&&navigator.gpu) navigator.gpu.requestAdapter().then(a=>a&&a.requestDevice()).then(d=>{gpu=d||null}).catch(()=>{});
-const METHODS=[['video','Video'],['png','PNG'],['avif','AVIF'],['gpu','WebGPU']];
+// Default order. PNG is the one that glows on iPhone (checked on iOS); Chrome's HDR support is best with AVIF.
+const METHODS=ios?[['png','PNG'],['video','Video'],['avif','AVIF'],['gpu','WebGPU']]:[['avif','AVIF'],['video','Video'],['png','PNG'],['gpu','WebGPU']];
 function makeHdr(method,g,onfail){ // an element filled with the colour in HDR; onfail runs once if this phone can't show it
   let el, failed=false; const fail=()=>{if(!failed){failed=true;el.remove();onfail()}};
   if(method==='video'){
